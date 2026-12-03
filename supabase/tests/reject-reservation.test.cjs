@@ -43,17 +43,17 @@ test('rejection records its reason and atomically refunds the recorded balance',
   assert.equal((await call('booking_finance_overview',['2038-11'])).reservationCount,0);
   await db.exec('reset role');
   const paid=await call('booking_create_reservation',[person]);await claims();
-  await call('booking_finance_approve',[paid.id,'800',today,'PIX-PAID',randomUUID()]);
-  await assert.rejects(reject(paid.id,'Desistência','799',today,'REF-799'),e=>e.code==='PT409');
+  await call('booking_finance_approve',[paid.id,'700',today,'PIX-PAID',randomUUID()]);
+  await assert.rejects(reject(paid.id,'Desistência','699',today,'REF-699'),e=>e.code==='PT409');
   for(const [date,reference] of [[null,'REF'],[today,''],['2038-11-01','REF'],['2026-02-30','REF']]) {
-    await assert.rejects(reject(paid.id,'Desistência','800',date,reference),e=>e.code==='PT400');
+    await assert.rejects(reject(paid.id,'Desistência','700',date,reference),e=>e.code==='PT400');
   }
   assert.equal((await call('booking_finance_overview',['2038-11'])).reservations[0].status,'confirmed');
-  const refundKey=randomUUID();await reject(paid.id,'Desistência após pagamento','800',today,'REFUND-800',refundKey);
-  await reject(paid.id,'Desistência após pagamento','800',today,'REFUND-800',refundKey);
+  const refundKey=randomUUID();await reject(paid.id,'Desistência após pagamento','700',today,'REFUND-700',refundKey);
+  await reject(paid.id,'Desistência após pagamento','700',today,'REFUND-700',refundKey);
   cancelled=(await db.query('select * from public.pre_reservas_canceladas where id=$1',[paid.id])).rows[0];
-  assert.equal(Number(cancelled.rejectionRefundAmount),800);
-  assert.equal((await db.query('select "rejectionChecked" from public."preReservations" where id=$1',[paid.id])).rows[0].rejectionChecked,true);assert.equal(cancelled.rejectionRefundReference,'REFUND-800');
+  assert.equal(Number(cancelled.rejectionRefundAmount),700);
+  assert.equal((await db.query('select "rejectionChecked" from public."preReservations" where id=$1',[paid.id])).rows[0].rejectionChecked,true);assert.equal(cancelled.rejectionRefundReference,'REFUND-700');
   const history=await call('booking_finance_dashboard',[today.slice(0,7)]);assert.equal(history.transactionCount,2);assert.equal(history.summary.closingBalance,0);
   assert.equal((await db.query("select count(*)::int n from public.financial_transactions where reservation_id=$1 and kind='refund'",[paid.id])).rows[0].n,1);
   await db.exec('reset role');

@@ -36,16 +36,16 @@ test('manual payment approves only the amount supplied and preserves partial bal
   assert.equal((await call('booking_finance_approve', receipt)).status, 'pending_payment');
   await call('booking_finance_approve', receipt);
   let data=await call('booking_finance_overview',['2038-11']);
-  assert.equal(data.reservations[0].received,300);assert.equal(data.reservations[0].amountDue,500);
+  assert.equal(data.reservations[0].received,300);assert.equal(data.reservations[0].amountDue,400);
   await assert.rejects(call('booking_finance_approve',[booking.id]), e=>e.code==='42501');
-  for(const amount of ['0','-1','1.234','NaN','501']) {
+  for(const amount of ['0','-1','1.234','NaN','401']) {
     await assert.rejects(call('booking_finance_approve',[booking.id,amount,today,'INVALID-'+amount,randomUUID()]),e=>['PT400','PT409'].includes(e.code));
   }
   await assert.rejects(call('booking_finance_approve',[booking.id,'100',today,'',randomUUID()]),e=>e.code==='PT400');
   await assert.rejects(call('booking_finance_approve',[booking.id,'300',today,'PIX-PARTIAL',randomUUID()]),e=>e.code==='PT409');
-  assert.equal((await call('booking_finance_approve',[booking.id,'500',today,'PIX-FINAL',randomUUID()])).status,'confirmed');
+  assert.equal((await call('booking_finance_approve',[booking.id,'400',today,'PIX-FINAL',randomUUID()])).status,'confirmed');
   data=await call('booking_finance_overview',['2038-11']);
-  assert.equal(data.reservations[0].received,800);assert.equal(data.reservations[0].amountDue,0);
+  assert.equal(data.reservations[0].received,700);assert.equal(data.reservations[0].amountDue,0);
   const dashboard=await call('booking_finance_dashboard',[today.slice(0,7)]);assert.equal(dashboard.transactionCount,2);
   await db.exec('reset role');
   const next=await call('booking_create_reservation',[{...person,startDate:'2038-11-03',endDate:'2038-11-04'}]);

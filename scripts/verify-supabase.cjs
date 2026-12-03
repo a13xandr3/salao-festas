@@ -1,5 +1,6 @@
 const { readFileSync } = require('node:fs');
 const { randomUUID } = require('node:crypto');
+const { dailyRateCents } = require('./pricing.cjs');
 const config = JSON.parse(readFileSync('public/app-config.json', 'utf8'));
 const results = [];
 
@@ -12,12 +13,16 @@ async function request(path, body) {
   });
   return { status: response.status, body: await response.json() };
 }
-function check(name, valid, status) {
-  results.push({ check: name, ok: valid, status });
+function check(name, valid, status, details = {}) {
+  results.push({ check: name, ok: valid, status, ...details });
   if (!valid) process.exitCode = 1;
 }
 
 (async () => {
+  const rate = await request('rpc/booking_daily_rate', {});
+  check('daily rate matches .env.pricing (apply pending migrations and setup-pricing.sql if needed)',
+    rate.status === 200 && Math.round(Number(rate.body) * 100) === dailyRateCents(), rate.status,
+    { expected: dailyRateCents() / 100, actual: rate.body, project: config.supabaseUrl });
   const month = '2099-01';
   const calendar = await request('rpc/booking_availability', { p_month: month });
   check(

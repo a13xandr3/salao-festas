@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+const { dailyRateCents } = require('../../../scripts/pricing.cjs');
+const dailyRate = dailyRateCents() / 100;
 const { PNG } = require('pngjs');
 const decodeQr = require('jsqr');
 const page = readFileSync(resolve(process.cwd(), 'public/pix.html'), 'utf8');
@@ -56,11 +58,11 @@ describe('Pix payment page', () => {
     select.dispatchEvent(new Event('change'));
     return select.selectedOptions[0];
   }
-  it('offers exactly one through ten daily stays and defaults to R$ 350.00', () => {
+  it('offers exactly one through ten daily stays and defaults to the configured daily rate', () => {
     const select = document.querySelector<HTMLSelectElement>('#pix-days')!;
     expect(Array.from(select.options, option => Number(option.value))).toEqual([1,2,3,4,5,6,7,8,9,10]);
     expect(select.disabled).toBe(false);
-    expect(document.querySelector('#pix-total')!.textContent).toMatch(/350,00/);
+    expect(document.querySelector('#pix-total')!.textContent).toBe(dailyRate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   });
   it.each(Array.from({ length: 10 }, (_, index) => index + 1))('updates and decodes the QR Code for %s days', (days) => {
     const option = selectDays(days);
@@ -74,12 +76,12 @@ describe('Pix payment page', () => {
     const decoded = decodeQr(new Uint8ClampedArray(png.data), png.width, png.height);
     expect(decoded.data).toBe(code);
     const data = fields(decoded.data);
-    expect(data['54']).toBe((days * 350).toFixed(2));
+    expect(data['54']).toBe((days * dailyRate).toFixed(2));
     expect(fields(data['26'])['01']).toBe('29385898833');
     expect(data['53']).toBe('986');
     expect(data['59']).toBe('KEILA APARECIDA TEIXEIRA CHAVES ESTEVES'.slice(0, 25));
     expect(data['63']).toBe(checksum(code.slice(0, -4)));
-    expect(Number(option.dataset['amount'])).toBe(days * 350);
+    expect(Number(option.dataset['amount'])).toBe(days * dailyRate);
   });
   it('copies the selected total as a Pix payload and keeps key-only copying available', async () => {
     selectDays(10);

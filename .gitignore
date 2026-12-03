@@ -47,6 +47,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!.env.pricing
 
 # Additional repository ignore rules
 # Angular specific

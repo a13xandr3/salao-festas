@@ -40,7 +40,7 @@ test('financial cancellation preserves history and rejects confirmed reservation
   await db.exec('reset role');
   assert.equal((await db.query("select count(*)::int n from booking_private.email_deliveries where record_id=$1 and status<>'cancelled'", [booking.id])).rows[0].n, 0);
   const next = await call('booking_create_reservation', [person]);
-  await claims(); await post(next.id, 'receipt', '800');
+  await claims(); await post(next.id, 'receipt', '700');
   await assert.rejects(call('booking_finance_cancel', [next.id]), e => e.code === 'PT409');
   await post(next.id, 'refund', '100');
   await assert.rejects(call('booking_finance_cancel', [next.id]), e => e.code === 'PT409');

@@ -1,6 +1,6 @@
 {
   "name": "fed-salao",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve --port 4209",
@@ -9,6 +9,9 @@
     "test": "jest",
     "test:coverage": "jest --runInBand --coverage",
     "dev": "npm start",
+    "prepare:pricing": "node scripts/prepare-pricing.cjs",
+    "prebuild": "npm run generate:pix",
+    "prebuild:pages": "npm run generate:pix",
     "generate:pix": "node scripts/generate-pix.cjs",
     "build:pages": "ng build --configuration production --output-mode static --base-href / && node scripts/secure-pages.cjs",
     "test:supabase": "node --test supabase/tests/*.test.cjs",

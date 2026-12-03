@@ -30,11 +30,11 @@ test('cash flow preserves money, authorization and reservation history', async t
     assert.equal(data.summary.unpricedCount,1);assert.equal(data.summary.unreconciledCount,1);
     assert.equal(data.reservations[0].totalAmount,null);assert.equal(data.transactionCount,0);
   });
-  await t.test('new reservations capture their days and the current R$400 daily rate',async()=>{
+  await t.test('new reservations capture their days and the current R$350 daily rate',async()=>{
     await db.exec('reset role');reservation=await call('booking_create_reservation',[{...person,email:'new@example.com',startDate:'2038-11-03',endDate:'2038-11-05'}]);
-    assert.equal(reservation.stayDays,2);assert.equal(reservation.dailyRate,400);assert.equal(reservation.totalAmount,800);
+    assert.equal(reservation.stayDays,2);assert.equal(reservation.dailyRate,350);assert.equal(reservation.totalAmount,700);
     await db.exec('update booking_private.finance_control set daily_rate=450');
-    const row=(await db.query('select "totalAmount"::text amount from public."preReservations" where id=$1',[reservation.id])).rows[0];assert.equal(row.amount,'800.00');
+    const row=(await db.query('select "totalAmount"::text amount from public."preReservations" where id=$1',[reservation.id])).rows[0];assert.equal(row.amount,'700.00');
     await claims();
   });
   await t.test('anonymous, AAL1 and non-admin users cannot access financial data or RPCs',async()=>{
@@ -60,11 +60,11 @@ test('cash flow preserves money, authorization and reservation history', async t
     await assert.rejects(call('booking_finance_post',[{...input,amount:'251'}]),e=>e.code==='PT409');
     await assert.rejects(call('booking_finance_post',[{...input,key:randomUUID(),reference:'pix-001'}]),e=>e.code==='PT409');
     let data=await call('booking_finance_dashboard',['2038-11']);let row=data.reservations.find(r=>r.reservationId===reservation.id);
-    assert.equal(row.amountDue,549.90);assert.equal(row.status,'pending_payment');
-    await assert.rejects(post({kind:'receipt',reservationId:reservation.id,amount:'550',reference:'too-much'}),e=>e.code==='PT409');
-    await post({kind:'receipt',reservationId:reservation.id,amount:'549.90',reference:'PIX-002'});
+    assert.equal(row.amountDue,449.90);assert.equal(row.status,'pending_payment');
+    await assert.rejects(post({kind:'receipt',reservationId:reservation.id,amount:'450',reference:'too-much'}),e=>e.code==='PT409');
+    await post({kind:'receipt',reservationId:reservation.id,amount:'449.90',reference:'PIX-002'});
     data=await call('booking_finance_dashboard',['2038-11']);row=data.reservations.find(r=>r.reservationId===reservation.id);
-    assert.equal(row.amountDue,0);assert.equal(row.status,'confirmed');assert.equal(row.received,800);
+    assert.equal(row.amountDue,0);assert.equal(row.status,'confirmed');assert.equal(row.received,700);
   });
   await t.test('expenses, adjustments, refunds and balances are exact and append-only',async()=>{
     await post({kind:'opening_in',amount:'100.00',description:'Saldo anterior'});
@@ -72,10 +72,10 @@ test('cash flow preserves money, authorization and reservation history', async t
     await post({kind:'expense',reservationId:reservation.id,amount:'50.25',description:'Limpeza'});
     await post({kind:'refund',reservationId:reservation.id,amount:'100.10',description:'Devolução parcial'});
     const data=await call('booking_finance_dashboard',[month]);
-    assert.equal(data.summary.income,900);assert.equal(data.summary.expenses,170.35);assert.equal(data.summary.closingBalance,729.65);
+    assert.equal(data.summary.income,800);assert.equal(data.summary.expenses,170.35);assert.equal(data.summary.closingBalance,629.65);
     await assert.rejects(post({kind:'refund',reservationId:reservation.id,amount:'700.00'}),e=>e.code==='PT409');
     const next=(await db.query("select to_char(($1::date+interval '1 month'),'YYYY-MM') m",[month+'-01'])).rows[0].m;
-    const following=await call('booking_finance_dashboard',[next]);assert.equal(following.summary.openingBalance,729.65);assert.equal(following.summary.closingBalance,729.65);
+    const following=await call('booking_finance_dashboard',[next]);assert.equal(following.summary.openingBalance,629.65);assert.equal(following.summary.closingBalance,629.65);
     await assert.rejects(db.query('delete from public.financial_transactions'),e=>e.code==='42501');
     await assert.rejects(db.query('update public.financial_transactions set amount=1'),e=>e.code==='42501');
     await assert.rejects(db.query("insert into public.financial_transactions(kind) values('expense')"),e=>e.code==='42501');
@@ -83,9 +83,9 @@ test('cash flow preserves money, authorization and reservation history', async t
   });
   await t.test('cancellation removes the forecast but preserves receipts and permits only funded refunds',async()=>{
     await db.exec('reset role;set role anon');await call('booking_cancel_reservation',[reservation.id,reservation.notificationToken]);await claims();
-    await post({kind:'refund',reservationId:reservation.id,amount:'699.90',description:'Devolução do restante'});
+    await post({kind:'refund',reservationId:reservation.id,amount:'599.90',description:'Devolução do restante'});
     const data=await call('booking_finance_dashboard',['2038-11']);const row=data.reservations.find(r=>r.reservationId===reservation.id);
-    assert.equal(row.status,'cancelled');assert.equal(row.amountDue,0);assert.equal(row.refundableAmount,0);assert.equal(row.received,800);assert.equal(row.refunded,800);
+    assert.equal(row.status,'cancelled');assert.equal(row.amountDue,0);assert.equal(row.refundableAmount,0);assert.equal(row.received,700);assert.equal(row.refunded,700);
     await assert.rejects(post({kind:'refund',reservationId:reservation.id,amount:'0.01'}),e=>e.code==='PT409');
   });
   await t.test('administrative payment confirmation writes a single receipt in the same transaction',async()=>{
