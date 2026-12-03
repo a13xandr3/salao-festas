@@ -17,7 +17,7 @@ const origin = new URL('https://www.salaoespacotx.com.br').origin;
     method: 'POST', headers: { Origin: origin, apikey: config.supabasePublishableKey }, body: invalid,
     signal: AbortSignal.timeout(15000),
   });
-  if (queue.status !== 350) throw new Error(`Validação send-email inesperada (HTTP ${queue.status}).`);
+  if (queue.status !== 400) throw new Error(`Validação send-email inesperada (HTTP ${queue.status}).`);
   const deniedData = new FormData();
   deniedData.set('kind', 'contact');
   deniedData.set('id', randomUUID());
