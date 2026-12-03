@@ -225,7 +225,114 @@ Os tokens individuais são retirados da barra de endereço após a leitura. Um r
 
 [`public/pix.html`](public/pix.html) é uma página estática, separada dos componentes Angular. Ela permite escolher de 1 a 10 diárias, mostra o valor, apresenta QR Code e permite copiar o código Pix.
 
-O gerador atual utiliza **R$ 350,00 por diária** em [`scripts/generate-pix.cjs`](scripts/generate-pix.cjs). Após alterar os dados do gerador, execute `npm run generate:pix` para atualizar a página e as imagens.
+A tarifa padrão é definida por **`BOOKING_DAILY_RATE=350.00`** no arquivo público e versionado [`.env.pricing`](.env.pricing). Esse arquivo não contém credenciais e é utilizado igualmente no computador local e no GitHub Actions. Não coloque senhas nele. O `.env` privado continua reservado às credenciais de e-mail.
+
+### Como reajustar a diária no futuro
+
+O reajuste envolve a configuração versionada, a tarifa no Supabase e a página Pix publicada. Alterar `.env.pricing` não atualiza automaticamente o banco; gerar o SQL também não o executa. Faça as etapas abaixo na ordem indicada, de preferência em um período de menor movimento, para reduzir o intervalo em que o banco e o Pix publicado usam tarifas diferentes.
+
+#### 1. Abra a pasta correta do projeto
+
+Execute os comandos na pasta que contém `package.json`, `angular.json` e este README. Neste ambiente:
+
+```bash
+cd /Users/alexandreesteves/angular/FED-salao/fed-salao
+```
+
+Se o npm retornar `ENOENT` ao procurar `package.json` em `FED-salao`, você está na pasta externa. Entre na subpasta `fed-salao` antes de continuar. Em outro computador, utilize o caminho correspondente ao seu checkout.
+
+#### 2. Defina a nova tarifa
+
+Edite somente `BOOKING_DAILY_RATE` em [`.env.pricing`](.env.pricing). Por exemplo, para reajustar de R$ 350,00 para R$ 380,00:
+
+```dotenv
+BOOKING_DAILY_RATE=380.00
+```
+
+Use um número positivo, sem `R$`, sem separador de milhar e com ponto decimal, com até duas casas decimais. `380.00` é válido; `380,00`, valores negativos e valores com três casas decimais são rejeitados. O valor é a **diária**, não o total da reserva: duas diárias de R$ 380,00 totalizam R$ 760,00.
+
+A configuração deve ficar em `.env.pricing`, que é versionado e utilizado pelo GitHub Actions. Não transfira essa variável para o `.env` privado: o carregador da tarifa lê especificamente `.env.pricing`. Não é necessário editar componentes Angular, testes financeiros ou migrações antigas a cada reajuste.
+
+#### 3. Gere o SQL do reajuste
+
+```bash
+npm run prepare:pricing
+```
+
+O comando lê a configuração e gera `supabase/.temp/setup-pricing.sql`. Para o exemplo acima, o arquivo contém:
+
+```sql
+begin;
+update booking_private.finance_control
+set daily_rate = 380.00
+where singleton;
+commit;
+```
+
+Esse arquivo é gerado localmente e ignorado pelo Git. Sempre gere novamente após alterar a tarifa; um arquivo gerado antes da mudança pode conter o valor anterior.
+
+#### 4. Execute o SQL no projeto Supabase correto
+
+No Supabase Dashboard, abra o projeto cuja URL está em [`public/app-config.json`](public/app-config.json), entre no **SQL Editor** e execute o conteúdo completo de `supabase/.temp/setup-pricing.sql` como proprietário do projeto.
+
+Depois, confira o valor com:
+
+```sql
+select public.booking_daily_rate();
+```
+
+No exemplo, o resultado esperado é `380.00`. Na configuração atual de R$ 350,00, o resultado deve ser `350.00`.
+
+**Pré-requisito da primeira implantação:** a migração [`202612030001_daily_rate.sql`](supabase/migrations/202612030001_daily_rate.sql) e as anteriores devem estar aplicadas. Essa migração cria a consulta pública da tarifa e faz a redução inicial para R$ 350,00. Se estiver preparando um backend ainda sem essa migração, aplique primeiro as migrações pendentes em ordem e depois o SQL gerado com o reajuste desejado. Em futuros reajustes, não reaplique essa migração: ela contém o valor histórico de R$ 350,00.
+
+#### 5. Atualize o Pix e valide a configuração
+
+```bash
+npm run generate:pix
+npm run verify:supabase
+```
+
+O primeiro comando atualiza [`public/pix.html`](public/pix.html) e os dez QR Codes em `public/images/`, correspondentes a uma até dez diárias. Os textos, os valores totais e os códigos Pix passam a usar a nova tarifa. Os comandos `npm run build` e `npm run build:pages` também executam essa geração automaticamente.
+
+O segundo comando consulta o Supabase publicado e compara sua tarifa com `.env.pricing`. Todas as verificações devem apresentar `"ok": true`. Para o exemplo de R$ 380,00, a verificação da tarifa deve mostrar:
+
+```json
+{
+  "ok": true,
+  "status": 200,
+  "expected": 380,
+  "actual": 380
+}
+```
+
+O retorno real também inclui o nome da verificação e a URL do projeto consultado. Confira essa URL para garantir que você atualizou o mesmo backend usado pelo site.
+
+| Resultado | Significado e ação |
+|---|---|
+| `status: 200` e `ok: true` | A consulta funcionou e a tarifa do banco coincide com a configuração local. |
+| `status: 200` e `ok: false` | A consulta funcionou, mas os valores diferem. Compare `expected` e `actual`, gere novamente o SQL e execute-o no mesmo projeto indicado pelo verificador. |
+| `status: 404` na consulta da tarifa | A RPC pode estar ausente ou indisponível no cache da API. Confira a aplicação da migração `202612030001_daily_rate.sql` no projeto correto. |
+| `401`, `400` ou `404` com `ok: true` nas outras verificações | São respostas esperadas nos testes de bloqueio de acesso anônimo, rejeição de dados inválidos e exigência de propriedade. O critério de aprovação é `ok: true` em cada item. |
+
+Não publique enquanto houver `"ok": false`. A etapa `verify:supabase` do workflow também bloqueia o deploy se a tarifa estiver diferente ou a consulta não estiver disponível.
+
+#### 6. Valide o build e publique
+
+```bash
+npm test -- --runInBand
+npm run test:supabase
+npm run build:pages
+```
+
+Com as verificações aprovadas, revise e versione a alteração em `.env.pricing`, `public/pix.html` e nos QR Codes modificados em `public/images/`. Siga o fluxo de commit indicado em [`AGENTS.md`](AGENTS.md), envie as alterações para a branch de publicação e, no GitHub, abra **Actions → Publish GitHub Pages → Run workflow**, selecionando essa branch.
+
+O workflow atual é manual (`workflow_dispatch`): fazer push por si só não inicia a publicação. Aguarde os jobs de build e deploy terminarem com sucesso. Depois, abra a página Pix do domínio publicado e confira a diária, o total de duas diárias e o valor de um QR Code no aplicativo bancário, antes de confirmar qualquer pagamento.
+
+#### Efeito nas reservas existentes
+
+O reajuste da tarifa padrão afeta somente reservas criadas depois da atualização no banco. Reservas existentes preservam a diária e o total contratados, inclusive quando ainda estão pendentes de pagamento. O SQL de reajuste não altera reservas, recebimentos ou devoluções já registrados.
+
+A página Pix é estática e compartilhada: depois da publicação, um link antigo que aponta para essa página também passa a mostrar a tarifa padrão atual. Um código Pix já copiado ou uma imagem já salva mantém o valor que foi gerado anteriormente. Para reservas antigas ou com preço negociado, confira o total contratado e oriente o pagamento do valor correto; a página Pix padrão não consulta o preço individual da reserva.
 
 **Não existe webhook bancário nem confirmação automática de Pix.** O gestor confere o pagamento no banco e registra a baixa manualmente no painel. A página Pix não sabe se o cliente pagou.
 
@@ -249,7 +356,7 @@ O financeiro contém cinco abas:
 
 **Excluir uma despesa** retira o lançamento da lista e dos totais, mas conserva o registro original com data e responsável pela exclusão. Recebimentos não podem ser excluídos por esse botão.
 
-Exemplo: uma locação de duas diárias de R$ 400,00 totaliza R$ 800,00. Registrar R$ 300,00 deixa o pagamento parcial; registrar depois R$ 500,00 quita a locação. Uma compra de cloro de R$ 80,00 é uma despesa separada. Se todos esses movimentos ocorrerem no mesmo mês, sem outros lançamentos e com saldo inicial zero, o saldo final será R$ 720,00.
+Exemplo: uma locação de duas diárias de R$ 350,00 totaliza R$ 700,00. Registrar R$ 300,00 deixa o pagamento parcial; registrar depois R$ 400,00 quita a locação. Uma compra de cloro de R$ 80,00 é uma despesa separada. Se todos esses movimentos ocorrerem no mesmo mês, sem outros lançamentos e com saldo inicial zero, o saldo final será R$ 620,00.
 
 Os indicadores utilizam critérios diferentes: **entradas e saídas** seguem a data efetiva do dinheiro; **a receber** segue o mês de início do evento. O indicador **Saídas** também inclui devoluções e ajustes, enquanto a aba **Despesas** lista apenas lançamentos de despesa.
 
@@ -361,7 +468,7 @@ Se precisar mudar uma regra, comece pelo componente que apresenta a ação e sig
 | Indexação e domínio | `public/robots.txt`, `public/sitemap.xml`, `public/CNAME` e metadados de `src/index.html` |
 | Conteúdo dos e-mails | `supabase/functions/_shared/email-message.mjs`; requer publicação das funções |
 | Contrato PDF | Arquivo em `public/documents/`, `app-config.json` e configuração privada `CONTRACT_URL` |
-| Tarifa padrão | `booking_private.finance_control.daily_rate` e gerador/página Pix; mantenha os valores alinhados |
+| Tarifa padrão | `BOOKING_DAILY_RATE` em `.env.pricing`; siga [Como reajustar a diária no futuro](#como-reajustar-a-diária-no-futuro) para sincronizar banco e Pix |
 | Negociação individual | Aba Definir valor contratado; não altera automaticamente o Pix estático |
 | Versão exibida no rodapé | `version` de `package.json`; exige novo build/publicação |
 

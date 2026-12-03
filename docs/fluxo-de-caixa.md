@@ -6,7 +6,7 @@ O financeiro possui cinco abas: **Pré-Reservas/Reservas**, **Definir valor cont
 
 Consulte o mês de início do evento. A lista apresenta cliente/protocolo, início, recebido líquido (recebimentos menos devoluções), status do pagamento e ações. Sem pagamento: **Pendente**; pagamento incompleto: **Parcial**; pagamento integral: **Total**. A reserva aprovada recebe `status=confirmed` no banco.
 
-- **Aprovar:** abre o cadastro manual de recebimento. Informe o valor deste pagamento, a data efetiva e o identificador único do Pix/comprovante; clique em **Registrar pagamento**. Não existe integração bancária ou webhook do Pix. Exemplo: locação de R$800 e pagamento informado de R$300 deixam R$500 pendentes; o status fica Parcial. Um novo lançamento manual de R$500 quita a locação e altera a reserva para `confirmed`. O servidor recusa valores acima do saldo pendente, datas futuras e comprovantes duplicados. Reenvios da mesma intenção não duplicam o lançamento.
+- **Aprovar:** abre o cadastro manual de recebimento. Informe o valor deste pagamento, a data efetiva e o identificador único do Pix/comprovante; clique em **Registrar pagamento**. Não existe integração bancária ou webhook do Pix. Exemplo: locação de R$700 e pagamento informado de R$300 deixam R$400 pendentes; o status fica Parcial. Um novo lançamento manual de R$400 quita a locação e altera a reserva para `confirmed`. O servidor recusa valores acima do saldo pendente, datas futuras e comprovantes duplicados. Reenvios da mesma intenção não duplicam o lançamento.
 - **Reprovar:** exige motivo e conferência do extrato. Com saldo recebido, exige registrar a devolução integral já efetuada no banco. Atualiza o status para `cancelled`, libera as datas, interrompe notificações pendentes e preserva o histórico na aba **Cancelados** do próprio financeiro. Não executa transferência bancária.
 
 Os registros são filtrados no servidor antes da contagem e paginação, em páginas de 50. O resumo considera todos os registros do período, independentemente da página.
@@ -15,7 +15,7 @@ Os registros são filtrados no servidor antes da contagem e paginação, em pág
 
 Permite definir ou alterar a **diária negociada** enquanto a pré-reserva está pendente, sem pagamentos ou devoluções registrados e sem confirmação. Informe protocolo, diária e motivo. O total é quantidade de diárias × diária negociada. Exemplo: duas diárias de R$350 resultam em R$700. O histórico privado preserva preço anterior, novo preço, motivo, autor e data. Repetir o mesmo preço não duplica o histórico.
 
-Novas reservas continuam capturando a tarifa padrão em `booking_private.finance_control` (R$400 na implantação). Uma alteração dessa tarifa não modifica reservas existentes. A negociação não altera o QR Code ou valor padrão do Pix já enviado ao cliente; informe o acordo ao cliente antes do pagamento. Não há ajuste de preço depois do recebimento por esta interface.
+Novas reservas continuam capturando a tarifa padrão em `booking_private.finance_control` (R$350 nesta versão, configurados em `BOOKING_DAILY_RATE` no arquivo `.env.pricing`; veja o procedimento de reajuste no README). Uma alteração dessa tarifa não modifica reservas existentes. A negociação não altera o QR Code ou valor padrão do Pix já enviado ao cliente; informe o acordo ao cliente antes do pagamento. Não há ajuste de preço depois do recebimento por esta interface.
 
 ## Registrar despesas
 
@@ -23,10 +23,10 @@ Informe categoria, valor pago, data e descrição. Categorias: limpeza, manuten�
 
 ## Exemplo completo
 
-1. Cliente escolhe duas diárias no calendário e envia a pré-reserva: R$800 previstos, zero recebido e status Pendente.
-2. Se houver desconto, defina R$350 por diária e o motivo: total negociado R$700, ainda sem entrada no caixa.
-3. Confira o pagamento no banco; na lista ativa, clique **Aprovar**, informe valor pago de R$700, data e comprovante e clique **Registrar pagamento**. O caixa recebe o valor informado, pagamento Total e reserva `confirmed`. Se informar apenas R$300, haverá baixa parcial e permanecerão R$400 pendentes.
-4. Registre R$80 de cloro em **Registrar despesas**. Com saldo inicial zero, sem outros lançamentos e ambos no mesmo mês, o resumo mostra R$700 de entradas, R$80 de saídas e saldo final R$620.
+1. Cliente escolhe duas diárias no calendário e envia a pré-reserva: R$700 previstos, zero recebido e status Pendente.
+2. Se houver desconto, defina R$325 por diária e o motivo: total negociado R$650, ainda sem entrada no caixa.
+3. Confira o pagamento no banco; na lista ativa, clique **Aprovar**, informe valor pago de R$650, data e comprovante e clique **Registrar pagamento**. O caixa recebe o valor informado, pagamento Total e reserva `confirmed`. Se informar apenas R$300, haverá baixa parcial e permanecerão R$350 pendentes.
+4. Registre R$80 de cloro em **Registrar despesas**. Com saldo inicial zero, sem outros lançamentos e ambos no mesmo mês, o resumo mostra R$650 de entradas, R$80 de saídas e saldo final R$570.
 5. Se outro cliente desistir, use **Reprovar**, informe o motivo e confira o extrato. Caso exista saldo recebido, efetue a devolução no banco e informe os dados na janela. Após confirmar, consulte o registro em **Cancelados**.
 
 Entradas e saídas seguem o mês efetivo do dinheiro; contas a receber seguem o mês de início do evento. Aprovar registra uma conferência administrativa; o painel não consulta o banco nem transfere dinheiro.
