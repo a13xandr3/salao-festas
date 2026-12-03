@@ -2,7 +2,7 @@
 begin;
 create table if not exists booking_private.finance_control (
   singleton boolean primary key default true check (singleton),
-  daily_rate numeric(12,2) not null default 400.00 check (daily_rate > 0)
+  daily_rate numeric(12,2) not null default 350.00 check (daily_rate > 0)
 );
 insert into booking_private.finance_control(singleton) values(true) on conflict do nothing;
 revoke all on booking_private.finance_control from public, anon, authenticated;

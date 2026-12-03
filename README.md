@@ -225,7 +225,7 @@ Os tokens individuais são retirados da barra de endereço após a leitura. Um r
 
 [`public/pix.html`](public/pix.html) é uma página estática, separada dos componentes Angular. Ela permite escolher de 1 a 10 diárias, mostra o valor, apresenta QR Code e permite copiar o código Pix.
 
-O gerador atual utiliza **R$ 400,00 por diária** em [`scripts/generate-pix.cjs`](scripts/generate-pix.cjs). Após alterar os dados do gerador, execute `npm run generate:pix` para atualizar a página e as imagens.
+O gerador atual utiliza **R$ 350,00 por diária** em [`scripts/generate-pix.cjs`](scripts/generate-pix.cjs). Após alterar os dados do gerador, execute `npm run generate:pix` para atualizar a página e as imagens.
 
 **Não existe webhook bancário nem confirmação automática de Pix.** O gestor confere o pagamento no banco e registra a baixa manualmente no painel. A página Pix não sabe se o cliente pagou.
 

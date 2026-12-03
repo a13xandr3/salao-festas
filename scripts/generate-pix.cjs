@@ -18,7 +18,7 @@ function crc16(value) {
   const options = [];
   let firstCode;
   for (let days = 1; days <= 10; days++) {
-    const amount = days * 400;
+    const amount = days * 350;
     const body = field('00', '01') +
       field('26', field('00', 'br.gov.bcb.pix') + field('01', '29385898833')) +
       field('52', '0000') + field('53', '986') + field('54', amount.toFixed(2)) +
@@ -38,5 +38,5 @@ function crc16(value) {
     .replace(/class="pix-qr" src="images\/pix-qr.png" width="\d+" height="\d+"/,
       'class="pix-qr" src="images/pix-qr.png" width="424" height="424"');
   writeFileSync(page, html);
-  console.log('Gerados 10 QR Codes Pix: R$ 400,00 a R$ 4.000,00.');
+  console.log('Gerados 10 QR Codes Pix: R$ 350,00 a R$ 3.500,00.');
 })().catch((error) => { console.error(error.message); process.exitCode = 1; });
