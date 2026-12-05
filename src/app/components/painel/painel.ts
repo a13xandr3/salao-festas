@@ -1,3 +1,4 @@
+import { RentalReceipt } from '../rental-receipt/rental-receipt';
 import { GalleryAdmin } from '../gallery-admin/gallery-admin';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { CashFlow } from '../cash-flow/cash-flow';
@@ -14,7 +15,7 @@ type PanelList = Exclude<AdminList, 'pre_reservas_canceladas'>;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './painel.html',
   styleUrl: './painel.scss',
-  imports: [DatePipe, CashFlow, GalleryAdmin],
+  imports: [DatePipe, CashFlow, GalleryAdmin, RentalReceipt],
 })
 export class Painel {
   protected readonly auth = inject(AdminAuth);
@@ -36,6 +37,7 @@ export class Painel {
   protected readonly loading = signal(false);
   protected readonly galleryOpen = signal(false);
   protected readonly galleryBusy = signal(false);
+  protected readonly receiptOpen = signal(false);
   protected readonly financeOpen = signal(false);
   protected readonly financeBusy = signal(false);
   protected readonly error = signal('');
@@ -43,6 +45,7 @@ export class Painel {
   /** Abre o financeiro quando a sessão está autorizada e não há operação em andamento. */
   protected openFinance(): void {
     if (this.busy() || this.loading() || this.financeBusy() || this.galleryBusy() || !this.auth.authorized()) return;
+    this.receiptOpen.set(false);
     this.selectedList.set(null);
     this.error.set('');
     this.galleryOpen.set(false);
@@ -51,7 +54,14 @@ export class Painel {
 
   protected openGallery(): void {
     if (this.busy() || this.loading() || this.financeBusy() || this.galleryBusy() || !this.auth.authorized()) return;
+    this.receiptOpen.set(false);
     this.selectedList.set(null); this.financeOpen.set(false); this.error.set(''); this.galleryOpen.set(true);
+  }
+
+  protected openReceipt(): void {
+    if (this.busy() || this.loading() || this.financeBusy() || this.galleryBusy() || !this.auth.authorized()) return;
+    this.selectedList.set(null); this.financeOpen.set(false); this.galleryOpen.set(false);
+    this.error.set(''); this.receiptOpen.set(true);
   }
 
   /** Consulta a lista administrativa escolhida e apresenta os dados ou uma mensagem de erro. */
@@ -59,6 +69,7 @@ export class Painel {
     if (this.busy() || this.loading() || this.financeBusy() || this.galleryBusy() || !this.auth.authorized()) return;
     this.galleryOpen.set(false);
     this.financeOpen.set(false);
+    this.receiptOpen.set(false);
     this.selectedList.set(type);
     this.rows.set([]);
     this.error.set('');

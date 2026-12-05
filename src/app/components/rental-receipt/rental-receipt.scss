@@ -1,0 +1,8 @@
+:host { display: block; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.receipt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+label { display: block; margin-bottom: .35rem; font-weight: 500; }
+.receipt-preview { margin: 2rem 0; padding: 2rem; border: 1px solid #ddd; border-radius: .5rem; background: #fff; color: #222; }
+.receipt-preview h3 { text-align: center; font-size: 1.2rem; margin-bottom: 1.5rem; }
+.receipt-preview p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
+@media (max-width: 600px) { .receipt-fields { grid-template-columns: 1fr; } .receipt-preview { padding: 1rem; } }

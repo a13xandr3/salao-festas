@@ -9,6 +9,7 @@
         <a href="#lista-pre-reservas" [class.active]="selectedList() === 'preReservations'" [attr.aria-current]="selectedList() === 'preReservations' ? 'page' : null" [attr.aria-disabled]="loading() || busy() || financeBusy() || galleryBusy()" (click)="$event.preventDefault(); load('preReservations')">Pré-reservas</a>
         <a href="#financeiro" [class.active]="financeOpen()" [attr.aria-current]="financeOpen() ? 'page' : null" [attr.aria-disabled]="loading() || busy() || financeBusy() || galleryBusy()" (click)="$event.preventDefault(); openFinance()">Financeiro</a>
         <a href="#galeria-painel" [class.active]="galleryOpen()" [attr.aria-current]="galleryOpen() ? 'page' : null" [attr.aria-disabled]="loading() || busy() || financeBusy() || galleryBusy()" (click)="$event.preventDefault(); openGallery()">Galeria</a>
+        <a href="#recibos" [class.active]="receiptOpen()" [attr.aria-current]="receiptOpen() ? 'page' : null" [attr.aria-disabled]="loading() || busy() || financeBusy() || galleryBusy()" (click)="$event.preventDefault(); openReceipt()">Recibos</a>
       </nav>
       <button type="button" class="panel-logout btn btn-outline-dark ms-auto" [disabled]="busy() || financeBusy() || galleryBusy()" (click)="signOut.emit()">Logout</button>
     </header>
@@ -16,7 +17,9 @@
       <h1 id="painel-title" class="visually-hidden">Painel</h1>
       <span class="visually-hidden">Usuário: {{ auth.email() }}</span>
       <div class="panel-results">
-        @if (galleryOpen()) {
+        @if (receiptOpen()) {
+          @defer (when receiptOpen()) { <app-rental-receipt id="recibos" [disabled]="busy()" /> }
+        } @else if (galleryOpen()) {
           @defer (when galleryOpen()) { <app-gallery-admin id="galeria-painel" [disabled]="busy()" (writing)="galleryBusy.set($event)" /> }
         } @else if (financeOpen()) {
           @defer (when financeOpen()) { <app-cash-flow id="financeiro" [disabled]="busy()" (writing)="financeBusy.set($event)"></app-cash-flow> }

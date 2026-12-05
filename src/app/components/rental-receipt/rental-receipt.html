@@ -1,0 +1,44 @@
+<section aria-labelledby="receipt-title">
+  <h2 id="receipt-title">Recibo de aluguel do salão</h2>
+  <p>Preencha os campos obrigatórios para liberar o download em PDF. CPF/CNPJ é opcional. CPF/CNPJ pode ser informado com ou sem pontuação.</p>
+  <form [formGroup]="form" (ngSubmit)="download()">
+    <fieldset [disabled]="disabled() || generating()">
+      <legend class="visually-hidden">Dados do recibo</legend>
+      <div class="form-check mb-3">
+        <input id="receipt-show-documents" class="form-check-input" type="checkbox" formControlName="showDocuments">
+        <label class="form-check-label" for="receipt-show-documents">Exibir CPF/CNPJ no recibo (opcional)</label>
+      </div>
+      <div class="receipt-fields">
+        @for (field of fields; track field.key) {
+          <div>
+            <label [for]="'receipt-' + field.key">{{ field.label }}</label>
+            <input class="form-control" [id]="'receipt-' + field.key" [type]="field.type" [formControlName]="field.key" [required]="field.key !== 'tenantDocument' && field.key !== 'receiverDocument'"
+              [attr.step]="field.type === 'number' ? '0.01' : null" [attr.min]="field.type === 'number' ? '0.01' : null"
+              [attr.maxlength]="field.type === 'text' ? 160 : null"
+              [attr.aria-invalid]="form.controls[field.key].touched && form.controls[field.key].invalid"
+              [attr.aria-describedby]="form.controls[field.key].touched && form.controls[field.key].invalid ? 'receipt-error-' + field.key : null">
+            @if (form.controls[field.key].touched && form.controls[field.key].invalid) {
+              <small class="text-danger" [id]="'receipt-error-' + field.key">Preencha {{ field.label.toLowerCase() }} com um valor válido.</small>
+            }
+          </div>
+        }
+        <div>
+          <label for="receipt-type">Referente a</label>
+          <select id="receipt-type" class="form-select" formControlName="paymentType" required>
+            <option>Pagamento integral</option><option>Sinal</option><option>Parcela</option>
+          </select>
+        </div>
+      </div>
+    </fieldset>
+    <article class="receipt-preview" aria-labelledby="receipt-preview-title">
+      <h3 id="receipt-preview-title">RECIBO DE ALUGUEL DE SALÃO</h3>
+      <p>{{ receiptText() }}</p>
+    </article>
+    <p>O download será liberado quando os campos obrigatórios e os documentos informados estiverem válidos.</p>
+    <button class="btn btn-primary" type="submit" [disabled]="form.invalid || disabled() || generating()">
+      {{ generating() ? 'Gerando PDF…' : 'Baixar recibo em PDF' }}
+    </button>
+    @if (error()) { <p role="alert" class="text-danger mt-3">{{ error() }}</p> }
+    @if (notice()) { <p role="status" class="mt-3">{{ notice() }}</p> }
+  </form>
+</section>
