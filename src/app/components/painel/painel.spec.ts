@@ -37,7 +37,7 @@ describe('Painel', () => {
   it('navigates to contacts and pre-reservations without reloading the authenticated page', async () => {
     const { fixture, auth, element } = setup();
     const links = element.querySelectorAll<HTMLAnchorElement>('nav a');
-    expect(Array.from(links, link => link.textContent)).toEqual(['Contatos', 'Pré-reservas', 'Financeiro', 'Galeria']);
+    expect(Array.from(links, link => link.textContent)).toEqual(['Contatos', 'Pré-reservas', 'Financeiro', 'Galeria', 'Recibos']);
     expect(auth.list).not.toHaveBeenCalled();
     expect(element.querySelector('.panel-empty')!.textContent).toContain('Aqui será exibido o resultado');
     expect(element.querySelector('.panel-footer')!.textContent).toContain('Desenvolvido por Alexandre Esteves Alves');
