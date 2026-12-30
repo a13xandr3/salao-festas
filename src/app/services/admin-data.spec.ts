@@ -30,7 +30,7 @@ describe('AdminData', () => {
     expect(await service.list(type)).toEqual(records);
     expect(client.from).toHaveBeenCalledWith(type);
     const columns = type === 'contacts' ? 'id,name,email,phone,message,createdAt' : 'id,name,email,phone,startDate,endDate,status,createdAt';
-    expect(query.select).toHaveBeenCalledWith(type === 'pre_reservas_canceladas' ? columns + ',rejectionReason,rejectedAt,rejectionRefundAmount' : columns);
+    expect(query.select).toHaveBeenCalledWith(type === 'pre_reservas_canceladas' ? columns + ',rejectionReason,rejectedAt,rejectionRefundAmount' : type === 'preReservations' ? columns + ',startTime,endTime,notificationProvider' : columns);
     expect(query.select.mock.calls[0][0]).not.toContain('Token');
     expect(query.order).toHaveBeenCalledWith('createdAt', { ascending: false });
     expect(query.limit).toHaveBeenCalledWith(100);
@@ -55,7 +55,7 @@ describe('AdminData', () => {
     client.rpc.mockResolvedValue(ok({ cancelled: true }));
     expect(await service.finance('reject', { p_id: 'reservation-id' })).toEqual({ cancelled: true });
     expect(client.rpc).toHaveBeenLastCalledWith('booking_finance_reject', { p_id: 'reservation-id' });
-    for (const action of ['overview', 'negotiate', 'approve', 'reject', 'expenses', 'delete_expense'] as const) {
+    for (const action of ['overview', 'negotiate', 'approve', 'reject', 'expenses', 'delete_expense', 'save_reservation', 'delete_reservation'] as const) {
       client.rpc.mockResolvedValue(ok({ id: 'result' }));
       expect(await service.finance(action, {})).toEqual({ id: 'result' });
       expect(client.rpc).toHaveBeenLastCalledWith(`booking_finance_${action}`, {});

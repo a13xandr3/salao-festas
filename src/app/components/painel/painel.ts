@@ -1,3 +1,4 @@
+import { ReservationEditor } from '../reservation-editor/reservation-editor';
 import { RentalReceipt } from '../rental-receipt/rental-receipt';
 import { GalleryAdmin } from '../gallery-admin/gallery-admin';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
@@ -15,7 +16,7 @@ type PanelList = Exclude<AdminList, 'pre_reservas_canceladas'>;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './painel.html',
   styleUrl: './painel.scss',
-  imports: [DatePipe, CashFlow, GalleryAdmin, RentalReceipt],
+  imports: [ReservationEditor, DatePipe, CashFlow, GalleryAdmin, RentalReceipt],
 })
 export class Painel {
   protected readonly auth = inject(AdminAuth);
@@ -41,6 +42,15 @@ export class Painel {
   protected readonly financeOpen = signal(false);
   protected readonly financeBusy = signal(false);
   protected readonly error = signal('');
+
+  protected editReservation(editor: ReservationEditor, row: AdminListRow, deleting = false): void {
+    if (!row.startDate || !row.endDate || !row.status) return;
+    editor.open({
+      ...row, status: row.status, startDate: row.startDate, endDate: row.endDate,
+      startTime: row.startTime,
+      notificationProvider: row.notificationProvider ?? '',
+    }, deleting);
+  }
 
   /** Abre o financeiro quando a sessão está autorizada e não há operação em andamento. */
   protected openFinance(): void {

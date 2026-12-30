@@ -24,8 +24,8 @@ export const testReservation = {
   email: 'client@example.com',
   status: 'pending_payment' as const,
   notificationToken: 'a'.repeat(64),
-  startAt: '2028-02-28T11:00:00Z',
-  endAt: '2028-02-29T11:00:00Z',
+  startAt: '2028-02-28T10:00:00Z',
+  endAt: '2028-02-29T02:00:00Z',
 };
 
 export const emailUrl = `${testSupabaseUrl}/functions/v1/send-email`;

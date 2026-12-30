@@ -3,7 +3,7 @@
     <div>
       <p class="agenda-eyebrow">Planeje seu encontro</p>
       <h2 id="agenda-title">Sua próxima celebração começa por uma data.</h2>
-      <p class="agenda-intro">Escolha uma data livre e faça sua pré-reserva em períodos de 24 horas.</p>
+      <p class="agenda-intro">Escolha uma data livre. A diária vai das 07h às 23h, no horário de Brasília.</p>
     </div>
     <button type="button" class="refresh-button text-wrap text-break" (click)="load()" [disabled]="loading()">Atualizar agenda <span aria-hidden="true">↻</span></button>
   </div>
@@ -43,7 +43,7 @@
         @else if (error()) {
           <p class="agenda-status" role="alert">Não foi possível consultar a agenda. Atualize para tentar novamente.</p>
         } @else if (selectedFree()) {
-          <p class="agenda-status">Livre para pré-reserva. Cada diária corresponde a 24 horas, das 08h às 08h do dia seguinte. Você pode reservar várias diárias consecutivas.</p>
+          <p class="agenda-status">Livre para pré-reserva das 07h às 23h. Você pode reservar várias diárias consecutivas.</p>
           <a href="#pre-reserva" class="contact-link text-wrap text-break" (click)="openReservation()">Fazer pré-reserva nesta data <span aria-hidden="true">↗</span></a>
         } @else {
           <p class="agenda-status">{{ unavailableReason() }}</p>

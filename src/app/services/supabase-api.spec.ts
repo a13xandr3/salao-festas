@@ -12,7 +12,7 @@ const input = {
   phone: '11999999999',
   email: 'client@example.com',
   startDate: '2028-02-28',
-  endDate: '2028-02-29',
+  endDate: '2028-02-28',
 };
 
 describe('Supabase integration on GitHub Pages', () => {

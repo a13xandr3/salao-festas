@@ -1,0 +1,10 @@
+.reservation-editor {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid #b9b9b4;
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+.reservation-editor::backdrop { background: rgb(0 0 0 / 50%); }
+input, button { min-height: 44px; }

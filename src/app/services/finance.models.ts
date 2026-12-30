@@ -14,6 +14,7 @@ export interface FinanceTransaction {
 /** Situação financeira de uma reserva, incluindo recebimentos e devoluções. */
 export interface FinanceReservation {
   reservationId: string; name: string; startDate: string; endDate: string; status: string;
+  phone: string; email: string; startTime?: string; endTime?: string; notificationProvider: string;
   stayDays: number | null; dailyRate: number | null; totalAmount: number | null;
   received: number; refunded: number; amountDue: number; refundableAmount: number;
 }
@@ -33,4 +34,4 @@ export interface ExpenseReport {
 /** Resumo financeiro e página de reservas apresentados no painel. */
 export type FinanceOverview = Pick<FinanceDashboard, 'summary' | 'reservations' | 'reservationCount'>;
 /** Operações financeiras disponibilizadas à interface administrativa. */
-export type FinanceAction = 'post' | 'overview' | 'negotiate' | 'approve' | 'reject' | 'expenses' | 'delete_expense';
+export type FinanceAction = 'post' | 'overview' | 'negotiate' | 'approve' | 'reject' | 'expenses' | 'delete_expense' | 'save_reservation' | 'delete_reservation';
