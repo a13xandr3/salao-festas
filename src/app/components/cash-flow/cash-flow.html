@@ -30,14 +30,17 @@
       @if (tab() === 'reservations') {
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
           <h3 class="h5 m-0">Pré-Reservas/Reservas</h3>
-          <button type="button" class="btn btn-outline-dark" (click)="refresh()" [disabled]="loading() || saving() || disabled()">Atualizar lista</button>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-dark" (click)="editor.open()" [disabled]="loading() || saving() || disabled()">Nova reserva manual</button>
+            <button type="button" class="btn btn-outline-dark" (click)="refresh()" [disabled]="loading() || saving() || disabled()">Atualizar lista</button>
+          </div>
         </div>
       }
       @if (tab() === 'reservations' && snapshot(); as data) {
         <details class="finance-help mb-3">
           <summary><span aria-hidden="true">-&gt;</span> Como gerenciar pré-reservas e reservas</summary>
           <div class="pt-3">
-            <p>As solicitações feitas no calendário aparecem no mês de início do evento. Recebido mostra o valor líquido registrado: recebimentos menos eventuais devoluções. Sem pagamento aparece Pendente; com pagamento incompleto, Parcial; com pagamento integral, Total.</p>
+            <p>As reservas manuais e as solicitações do calendário aparecem no mês de início do evento. Recebido mostra o valor líquido registrado: recebimentos menos eventuais devoluções. Sem pagamento aparece Pendente; com pagamento incompleto, Parcial; com pagamento integral, Total.</p>
             <p>Confira o dinheiro no banco antes de Aprovar. Clique em Aprovar e informe o valor efetivamente pago, a data e o identificador do comprovante. O lançamento é manual: não há consulta bancária ou confirmação automática do Pix. Pagamentos parciais mantêm a pré-reserva pendente; a quitação integral altera a reserva para confirmed.</p>
             <p class="mb-0">Reprovar exige motivo e conferência dos recebimentos. Sem pagamento, cancela a pré-reserva. Havendo saldo recebido, informe a data e o comprovante da devolução já feita no banco. A reprovação registra a devolução no caixa, libera as datas e mantém o histórico em Cancelados.</p>
           </div>
@@ -67,13 +70,19 @@
                 @for (row of data.reservations; track row.reservationId) {
                   <tr>
                     <td class="text-break">{{ row.name }}<br><small>{{ row.reservationId }}</small></td>
-                    <td class="text-nowrap">{{ row.startDate | date:'dd/MM/yyyy':'UTC' }}</td>
+                    <td class="text-nowrap">{{ row.startDate | date:'dd/MM/yyyy':'UTC' }} {{ row.startTime?.slice(0,5) }}
+                      <br><small>até {{ row.endDate | date:'dd/MM/yyyy':'UTC' }} {{ row.endTime?.slice(0,5) }}</small>
+                    </td>
                     <td class="text-nowrap">{{ row.received - row.refunded | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
                     <td>@if (row.totalAmount !== null && row.received - row.refunded >= row.totalAmount) { Total } @else if (row.received > row.refunded) { Parcial } @else if (row.status === 'confirmed') { Sem recebimento registrado } @else { Pendente }@if (row.status === 'confirmed') { <br><small>Reserva confirmada</small> }</td>
                     <td><div class="d-flex flex-wrap gap-2">
                       @if (row.status === 'pending_payment' || row.status === 'confirmed') { <button type="button" class="btn btn-sm btn-dark" (click)="openPayment(row)" [disabled]="row.totalAmount === null || row.amountDue <= 0 || loading() || saving() || disabled()">Aprovar</button> }
                       <button type="button" class="btn btn-sm btn-outline-danger" (click)="openRejection(row)"
                         [disabled]="loading() || saving() || disabled()">Reprovar</button>
+                      @if (row.notificationProvider === 'manual') {
+                        <button type="button" class="btn btn-sm btn-outline-dark" [disabled]="loading() || saving() || disabled()"
+                          (click)="editManual(editor, row)">Alterar</button>
+                      }
                       @if (row.totalAmount === null) { <small>Defina o valor contratado antes de aprovar.</small> }
                     </div></td>
                   </tr>
@@ -218,3 +227,5 @@
     </form>
   }
 </dialog>
+
+<app-reservation-editor #editor (writing)="saving.set($event); writing.emit($event)" (saved)="reservationSaved($event)" />

@@ -27,21 +27,21 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, Subscription, timeout } from 'rxjs';
 import { DateTime } from 'luxon';
 
-/** Valida datas futuras e exige pelo menos 24 horas no fuso de São Paulo. */
+/** Valida a primeira e a última diária, incluindo ambas as datas no fuso de São Paulo. */
 export function reservationPeriod(control: AbstractControl): ValidationErrors | null {
   const { startDate, endDate } = control.value;
-  const startTime = '08:00';
-  const endTime = '08:00';
+  const startTime = '07:00';
+  const endTime = '23:00';
   if (!startDate || !endDate) return null;
   const start = DateTime.fromISO(`${startDate}T${startTime}`, { zone: 'America/Sao_Paulo' });
   const end = DateTime.fromISO(`${endDate}T${endTime}`, { zone: 'America/Sao_Paulo' });
   if (!start.isValid || !end.isValid) return { invalidPeriod: true };
   if (start.toMillis() <= Date.now()) return { pastStart: true };
-  return end.toMillis() - start.toMillis() < 24 * 60 * 60 * 1000 ? { minimumPeriod: true } : null;
+  return endDate < startDate ? { invalidOrder: true } : null;
 }
 
 const reservationErrors: Record<number, string> = {
-  400: 'Confira os dados e escolha um período futuro de pelo menos 24 horas.',
+  400: 'Confira os dados e escolha datas futuras válidas.',
   409: 'Esse período acabou de ficar indisponível. Escolha outras datas ou horários.',
   429: 'Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.',
 };
@@ -120,11 +120,17 @@ export class PreReservation {
       if (date && !this.form.controls.startDate.dirty && !this.sending()) {
         this.form.patchValue({
           startDate: date,
-          endDate: DateTime.fromISO(date).plus({ days: 1 }).toISODate()!,
+          endDate: date,
         });
       }
     });
   }
+  /** Ao trocar a primeira data, sugere uma diária sem impedir a seleção de dias adicionais. */
+  protected syncEndDate(): void {
+    const { startDate, endDate } = this.form.controls;
+    if (!endDate.dirty || endDate.value < startDate.value) endDate.setValue(startDate.value);
+  }
+
   /** Prepara uma nova solicitação para a data escolhida, preservando a reserva já enviada. */
   openForDate(date: string): void {
     if (this.sending()) return;
@@ -140,7 +146,7 @@ export class PreReservation {
     this.attempted.set(false);
     this.form.reset({
       startDate: date,
-      endDate: DateTime.fromISO(date).plus({ days: 1 }).toISODate()!,
+      endDate: date,
     });
     this.formVisible.set(true);
   }

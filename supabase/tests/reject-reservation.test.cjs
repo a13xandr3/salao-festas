@@ -21,7 +21,7 @@ test('rejection records its reason and atomically refunds the recorded balance',
     await db.query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({ sub, aal })]);
     await db.exec('set role authenticated');
   };
-  const person = { name: 'Cancellation Test', phone: '11999999999', email: 'cancel@example.com', startDate: '2038-11-01', endDate: '2038-11-03' };
+  const person = { name: 'Cancellation Test', phone: '11999999999', email: 'cancel@example.com', startDate: '2038-11-01', endDate: '2038-11-02' };
   const booking = await call('booking_create_reservation', [person]);
   await db.exec('set role anon');
   await assert.rejects(call('booking_finance_cancel', [booking.id]), e => e.code === '42501');

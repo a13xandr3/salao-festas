@@ -25,6 +25,7 @@
           @defer (when financeOpen()) { <app-cash-flow id="financeiro" [disabled]="busy()" (writing)="financeBusy.set($event)"></app-cash-flow> }
         } @else if (selectedList(); as list) {
           <section [id]="listIds[list]" [attr.aria-busy]="loading()" aria-labelledby="list-title">
+            <app-reservation-editor #editor (writing)="financeBusy.set($event)" (saved)="load('preReservations')" />
             <h2 id="list-title" class="h4">{{ listTitles[list] }}</h2>
             @if (loading()) { <p role="status">Carregando…</p> }
             @else if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
@@ -32,11 +33,12 @@
             @else {
               <div class="table-responsive" tabindex="0" role="region" aria-labelledby="list-title">
                 <table class="table align-middle">
-                  <caption>Até 100 registros mais recentes. Somente leitura.</caption>
+                  <caption>Até 100 registros mais recentes.{{ list === 'contacts' ? ' Somente leitura.' : '' }}</caption>
                   <thead><tr><th scope="col">Nome</th><th scope="col">Contato</th>
                     @if (list === 'contacts') { <th scope="col">Mensagem</th> }
                     @else { <th scope="col">Período</th><th scope="col">Status</th> }
                     <th scope="col">Criado em</th>
+                    @if (list === 'preReservations') { <th scope="col">Ações</th> }
                   </tr></thead>
                   <tbody>
                     @for (row of rows(); track row.id) {
@@ -44,8 +46,30 @@
                         <td class="text-break">{{ row.name }}</td>
                         <td class="text-break">{{ row.email }}<br>{{ row.phone }}</td>
                         @if (list === 'contacts') { <td class="text-break">{{ row.message }}</td> }
-                        @else { <td>{{ row.startDate | date:'dd/MM/yyyy':'UTC' }} a {{ row.endDate | date:'dd/MM/yyyy':'UTC' }}</td><td class="text-break">{{ statusLabels[row.status || ''] || 'Não informado' }}</td> }
+                        @else { <td>{{ row.startDate | date:'dd/MM/yyyy':'UTC' }} {{ row.startTime?.slice(0,5) }} a {{ row.endDate | date:'dd/MM/yyyy':'UTC' }} {{ row.endTime?.slice(0,5) }}</td><td class="text-break">{{ statusLabels[row.status || ''] || 'Não informado' }}</td> }
                         <td>{{ row.createdAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</td>
+                        @if (list === 'preReservations') {
+                          <td class="text-nowrap">
+                            @if (row.status === 'pending_payment' || (row.status === 'confirmed' && row.notificationProvider === 'manual')) {
+                              <button type="button" class="btn btn-outline-dark me-2" title="Alterar"
+                                [attr.aria-label]="'Alterar reserva de ' + row.name" [disabled]="busy() || financeBusy()"
+                                (click)="editReservation(editor, row)">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                                  <path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/>
+                                </svg>
+                              </button>
+                            }
+                            @if (row.status === 'pending_payment') {
+                              <button type="button" class="btn btn-outline-danger" title="Excluir"
+                                [attr.aria-label]="'Excluir pré-reserva de ' + row.name" [disabled]="busy() || financeBusy()"
+                                (click)="editReservation(editor, row, true)">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                  <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>
+                                </svg>
+                              </button>
+                            }
+                          </td>
+                        }
                       </tr>
                     }
                   </tbody>

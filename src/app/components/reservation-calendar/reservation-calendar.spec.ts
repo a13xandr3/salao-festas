@@ -48,8 +48,8 @@ describe('ReservationCalendar', () => {
         days,
         month,
         timeZone: 'America/Sao_Paulo',
-        opensAt: '08:00',
-        closesAt: '12:00',
+        opensAt: '07:00',
+        closesAt: '23:00',
         slotMinutes: 60,
         reservations,
       });
@@ -59,7 +59,7 @@ describe('ReservationCalendar', () => {
   }
   it('labels dates Livre and Reservado without showing an hourly grid', () => {
     const { respond, element, fixture } = setup();
-    respond([{ date: '2028-02-10', start: '08:00', end: '24:00' }]);
+    respond([{ date: '2028-02-10', start: '07:00', end: '23:00' }]);
     expect(element.querySelector('.calendar-day.selected')?.classList).toContain('full');
     expect(element.querySelector('.calendar-day.selected')?.textContent).toContain('Reservado');
     expect(element.querySelector('.slot-list')).toBeNull();
@@ -68,6 +68,7 @@ describe('ReservationCalendar', () => {
     ).click();
     fixture.detectChanges();
     expect(element.querySelector('.calendar-day.selected')?.textContent).toContain('Livre');
+    expect(element.querySelector('.day-details')?.textContent).toContain('07h às 23h');
     expect(element.querySelector('.day-details')?.textContent).toContain(
       'Fazer pré-reserva nesta data',
     );
@@ -121,7 +122,7 @@ describe('ReservationCalendar', () => {
     fixture.detectChanges();
     expect(element.querySelector('app-pre-reservation form')).not.toBeNull();
     expect(element.querySelector<HTMLInputElement>('#pre-start-date')!.value).toBe('2028-02-11');
-    expect(element.querySelector<HTMLInputElement>('#pre-end-date')!.value).toBe('2028-02-12');
+    expect(element.querySelector<HTMLInputElement>('#pre-end-date')!.value).toBe('2028-02-11');
   });
 
   it('refreshes every thirty seconds and unsubscribes when destroyed', () => {
@@ -132,7 +133,7 @@ describe('ReservationCalendar', () => {
   });
   it('keeps past-month navigation and unavailable-date requests blocked', () => {
     const { respond, fixture, http, element } = setup();
-    respond([{ date: '2028-02-10', start: '08:00', end: '24:00' }]);
+    respond([{ date: '2028-02-10', start: '07:00', end: '23:00' }]);
     const initialDate = element.querySelector<HTMLInputElement>('#pre-start-date')!.value;
     fixture.componentInstance['changeMonth'](-1);
     fixture.componentInstance['openReservation']();
@@ -178,9 +179,9 @@ describe('ReservationCalendar', () => {
     expect(preReservation.querySelector<HTMLInputElement>('#pre-start-date')!.value).toBe('2028-02-28');
   });
 
-  it('blocks today before 08h and distinguishes unpaid reservations from confirmed ones', () => {
+  it('blocks today and distinguishes unpaid reservations from confirmed ones', () => {
     const { respond, element, fixture } = setup();
-    respond([{ date: '2028-02-11', start: '08:00', end: '24:00', pending: true }]);
+    respond([{ date: '2028-02-11', start: '07:00', end: '23:00', pending: true }]);
     const today = element.querySelector<HTMLButtonElement>('.calendar-day.today')!;
     expect(today.disabled).toBe(true);
     expect(today.textContent).toContain('Indisponível');

@@ -8,12 +8,13 @@ export type AdminList = 'contacts' | 'preReservations' | 'pre_reservas_cancelada
 export interface AdminListRow {
   id: string; name: string; email: string; phone: string; createdAt: string;
   rejectionReason?: string; rejectedAt?: string; rejectionRefundAmount?: number;
+  startTime?: string; endTime?: string; notificationProvider?: string;
   message?: string; startDate?: string; endDate?: string; status?: string;
 }
 
 const listColumns: Record<AdminList, string> = {
   contacts: 'id,name,email,phone,message,createdAt',
-  preReservations: 'id,name,email,phone,startDate,endDate,status,createdAt',
+  preReservations: 'id,name,email,phone,startDate,endDate,status,createdAt,startTime,endTime,notificationProvider',
   pre_reservas_canceladas: 'id,name,email,phone,startDate,endDate,status,createdAt,rejectionReason,rejectedAt,rejectionRefundAmount',
 };
 

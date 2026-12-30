@@ -42,7 +42,7 @@ describe('PreReservation', () => {
     dialog.showModal = jest.fn(() => dialog.setAttribute('open', ''));
     dialog.close = jest.fn(() => dialog.removeAttribute('open'));
     /** Preenche os campos com dados de teste e atualiza a tela. */
-    const fill = (endDate = '2028-02-29') => {
+    const fill = (endDate = '2028-02-28') => {
       for (const [id, value] of Object.entries({
         name: 'Maria Silva',
         phone: '(11) 99999-9999',
@@ -65,22 +65,22 @@ describe('PreReservation', () => {
     };
     return { fixture, element, fill, submit, http: TestBed.inject(HttpTestingController) };
   }
-  it('uses the selected calendar date and defaults the end to the next day', () => {
+  it('uses the selected calendar date and defaults the end to the same day', () => {
     const { element } = setup();
     expect(element.querySelector<HTMLInputElement>('#pre-start-date')!.value).toBe('2028-02-28');
-    expect(element.querySelector<HTMLInputElement>('#pre-end-date')!.value).toBe('2028-02-29');
+    expect(element.querySelector<HTMLInputElement>('#pre-end-date')!.value).toBe('2028-02-28');
   });
-  it('blocks missing customer fields and periods shorter than 24 hours', () => {
+  it('blocks missing customer fields and reversed dates', () => {
     const { submit, http, element, fill } = setup();
     submit();
     http.expectNone(rpcUrl('booking_create_reservation'));
     expect(element.querySelectorAll('.invalid-feedback')).toHaveLength(3);
-    fill('2028-02-28');
+    fill('2028-02-27');
     submit();
     http.expectNone(rpcUrl('booking_create_reservation'));
-    expect(element.textContent).toContain('pelo menos uma diária');
+    expect(element.textContent).toContain('não pode ser anterior');
   });
-  it('accepts exactly 24 hours, prevents double submits and keeps reservation details out of the page', () => {
+  it('accepts one calendar day, prevents double submits and keeps reservation details out of the page', () => {
     const { submit, http, element, fill, fixture } = setup();
     fill();
     submit();
@@ -89,6 +89,7 @@ describe('PreReservation', () => {
     expect(TestBed.inject(EmailService).send).not.toHaveBeenCalled();
     expect(request.request.method).toBe('POST');
     expect(request.request.body.p_input.startDate).toBe('2028-02-28');
+    expect(request.request.body.p_input.endDate).toBe('2028-02-28');
     expect(element.querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
     request.flush({ ...testReservation, id: 'test-protocol' });
     fixture.detectChanges();
@@ -157,7 +158,7 @@ describe('PreReservation', () => {
     fixture.componentInstance.openForDate('2028-03-02');
     fixture.detectChanges();
     expect(element.querySelector<HTMLInputElement>('#pre-start-date')!.value).toBe('2028-03-02');
-    expect(element.querySelector<HTMLInputElement>('#pre-end-date')!.value).toBe('2028-03-03');
+    expect(element.querySelector<HTMLInputElement>('#pre-end-date')!.value).toBe('2028-03-02');
     expect(element.querySelector<HTMLInputElement>('#pre-name')!.value).toBe('');
     expect(sessionStorage.getItem('familia-tx-pre-reservation')).toBeNull();
   });
@@ -335,4 +336,14 @@ describe('PreReservation', () => {
     expect(input.value).toBe('(18) 99655-5494');expect(fixture.componentInstance['form'].controls.phone.value).toBe(input.value);
   });
 
+
+  it('validates the start at 07:00 in São Paulo and accepts consecutive dates', () => {
+    const group = new FormGroup({startDate: new FormControl('2028-02-28'), endDate: new FormControl('2028-02-28')});
+    jest.setSystemTime(new Date('2028-02-28T09:59:59Z'));
+    expect(reservationPeriod(group)).toBeNull();
+    group.controls.endDate.setValue('2028-03-01');
+    expect(reservationPeriod(group)).toBeNull();
+    jest.setSystemTime(new Date('2028-02-28T10:00:00Z'));
+    expect(reservationPeriod(group)).toEqual({pastStart:true});
+  });
 });

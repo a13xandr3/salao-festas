@@ -1,0 +1,113 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync, readdirSync } = require('node:fs');
+const { randomUUID } = require('node:crypto');
+const { PGlite } = require('@electric-sql/pglite');
+
+test('admin controls, inclusive dates and email isolation', async t => {
+  const db = new PGlite(); t.after(() => db.close());
+  await db.exec(`create role anon; create role authenticated; create role service_role;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
+    create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;
+    grant usage on schema public,auth to anon,authenticated,service_role;`);
+  for (const file of readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort()) await db.exec(readFileSync('supabase/migrations/' + file, 'utf8'));
+  const admin = randomUUID(), outsider = randomUUID();
+  await db.query('insert into auth.users(id) values($1),($2)', [admin, outsider]);
+  await db.query('insert into booking_private.admins(user_id) values($1)', [admin]);
+  const call = async (name, args = []) => (await db.query(`select public.${name}(${args.map((_, i) => '$' + (i + 1)).join(',')}) result`, args)).rows[0].result;
+  const claims = async (sub = admin, aal = 'aal2') => {
+    await db.exec('reset role');
+    await db.query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({ sub, aal })]);
+    await db.exec('set role authenticated');
+  };
+
+  const person = { name: 'Cliente', phone: '11999999999', email: 'cliente@example.com',
+    startDate: '2038-11-01', endDate: '2038-11-01' };
+  const save = (input, id = null) => call('booking_finance_save_reservation', [input, id]);
+  const remove = id => call('booking_finance_delete_reservation', [id]);
+  const availability = async () => (await call('booking_availability', ['2038-11'])).days.map(d => d.status);
+  const invalid = e => e.code === 'PT400';
+  const conflict = e => e.code === 'PT409';
+  await db.exec('set role anon');
+  await assert.rejects(save(person), e => e.code === '42501');
+  await assert.rejects(remove(randomUUID()), e => e.code === '42501');
+  await assert.rejects(call('booking_create_reservation', [{...person, email: ''}]), invalid);
+  await assert.rejects(call('booking_create_reservation', [{...person, notificationProvider: 'manual'}]), invalid);
+  const crossMonth = await call('booking_create_reservation', [{...person, startDate:'2038-12-31', endDate:'2039-01-01'}]);
+  assert.equal(crossMonth.stayDays, 2);
+  assert.equal((await call('booking_availability',['2039-01'])).days[0].status,'pre_reserved');
+  assert.equal((await call('booking_availability',['2039-01'])).days[1].status,'free');
+  const site = await call('booking_create_reservation', [person]);
+  assert.equal(site.startTime, '07:00:00');
+  assert.equal(site.endTime, '23:00:00');
+  assert.equal(Date.parse(site.startAt), Date.parse('2038-11-01T10:00:00Z'));
+  assert.equal(Date.parse(site.endAt), Date.parse('2038-11-02T02:00:00Z'));
+  assert.equal(site.stayDays, 1);
+  assert.equal(site.totalAmount, 350);
+  assert.deepEqual((await availability()).slice(0, 2), ['pre_reserved', 'free']);
+  await assert.rejects(call('booking_create_reservation', [person]), conflict);
+  for (const [id, aal] of [[admin, 'aal1'], [outsider, 'aal2']]) {
+    await claims(id, aal);
+    await assert.rejects(save(person), e => e.code === 'PT403');
+    await assert.rejects(save(person, site.id), e => e.code === 'PT403');
+    await assert.rejects(remove(site.id), e => e.code === 'PT403');
+  }
+  await claims();
+  const dates = {...person, startDate: '2038-11-02', endDate: '2038-11-03'};
+  for (const change of [{endDate:'2038-11-01'}, {startDate:'2038-11-31'}, {phone:'123'},
+    {email:'inválido'}, {status:'confirmed'}, {startTime:'06:00'}, {dailyRate:1}]) {
+    await assert.rejects(save({...dates, ...change}), invalid);
+  }
+  await assert.rejects(save(person), conflict);
+  const manual = await save(dates);
+  assert.deepEqual(Object.keys(manual), ['id']);
+  const overview = async () => (await call('booking_finance_overview', ['2038-11'])).reservations;
+  const record = async () => (await overview()).find(row => row.reservationId === manual.id);
+  assert.equal((await record()).totalAmount, 700);
+  assert.equal((await record()).notificationProvider, 'manual');
+  assert.equal((await record()).received, 0);
+  assert.deepEqual((await availability()).slice(0, 4), ['pre_reserved','pre_reserved','pre_reserved','free']);
+  await assert.rejects(save({...dates, startDate: person.startDate}, manual.id), conflict);
+  assert.equal((await record()).startDate, dates.startDate);
+  await call('booking_finance_negotiate', [manual.id, '300', 'Acordo']);
+  const changed = {...dates, name: 'Editado', email: '', startDate: '2038-11-04', endDate: '2038-11-04'};
+  await save(changed, manual.id);
+  assert.equal((await record()).totalAmount, 300);
+  assert.equal((await record()).name, 'Editado');
+  assert.equal((await record()).email, '');
+  assert.deepEqual((await availability()).slice(0, 5), ['pre_reserved','free','free','pre_reserved','free']);
+  await db.exec('reset role');
+  const queue = async id => (await db.query('select status from booking_private.email_deliveries where record_id=$1', [id])).rows;
+  assert.deepEqual(await queue(manual.id), []);
+  assert.equal((await queue(site.id)).length, 2);
+  const credentials = (await db.query('select "notificationToken","cancellationTokenHash" from public."preReservations" where id=$1',[manual.id])).rows[0];
+  assert.deepEqual(credentials, {notificationToken:'',cancellationTokenHash:''});
+  await claims();
+  await save({...person, name:'Alterado'}, site.id);
+  await assert.rejects(save({...person, email:''}, site.id), invalid);
+  await remove(site.id);
+  assert.equal((await availability())[0], 'free');
+  assert.equal((await overview()).length, 1);
+  assert.equal((await db.query('select status from public.pre_reservas_canceladas where id=$1',[site.id])).rows[0].status,'cancelled');
+  await db.exec('reset role');
+  assert.ok((await queue(site.id)).every(row => row.status === 'cancelled'));
+  await claims();
+  const today = (await db.query("select to_char((now() at time zone 'America/Sao_Paulo')::date,'YYYY-MM-DD') d")).rows[0].d;
+  await call('booking_finance_approve',[manual.id,'100',today,'PARCIAL',randomUUID()]);
+  await assert.rejects(remove(manual.id), conflict);
+  await assert.rejects(save(dates, manual.id), conflict);
+  await call('booking_finance_approve',[manual.id,'200',today,'TOTAL',randomUUID()]);
+  assert.equal((await availability())[3], 'reserved');
+  await save({...changed, name:'Contato corrigido'}, manual.id);
+  assert.equal((await record()).name, 'Contato corrigido');
+  assert.equal((await record()).totalAmount, 300);
+  await assert.rejects(remove(manual.id), conflict);
+  await assert.rejects(save({...person, startDate:'2038-11-04',endDate:'2038-11-04'}), conflict);
+  const next = await save({...dates, email:''});
+  await remove(next.id);
+  assert.equal((await availability())[1], 'free');
+  await db.exec('reset role');
+  assert.deepEqual(await queue(manual.id), []);
+  assert.deepEqual(await queue(next.id), []);
+});

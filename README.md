@@ -137,6 +137,8 @@ Esta etapa é para quem está configurando um backend novo ou atualizando a estr
 
 Os arquivos de [`supabase/migrations`](supabase/migrations) descrevem a evolução do banco. Em um projeto novo, aplique os arquivos `.sql` em ordem alfabética, começando por `202610190001_booking.sql`, no SQL Editor, como proprietário do projeto. Execute o conteúdo completo de cada arquivo.
 
+Para ativar as diárias de 07h às 23h e o cadastro manual, aplique [202612300001_reservation_management.sql](supabase/migrations/202612300001_reservation_management.sql) antes da publicação do Angular. As duas versões devem ser atualizadas na mesma janela, pois o significado da data final mudou.
+
 Em um projeto existente, verifique quais migrações já foram aplicadas e execute somente as pendentes, na mesma ordem. A execução manual no SQL Editor não registra automaticamente o histórico utilizado pela CLI. Evite reaplicar uma migração antiga isoladamente: algumas substituem funções que foram atualizadas por migrações posteriores.
 
 | Estrutura | O que armazena ou apresenta |
@@ -206,7 +208,7 @@ Detalhes de ativação: [Gmail e fila persistente](supabase/GMAIL.md). Publicar 
 1. O calendário consulta datas e situações disponíveis, sem expor nomes ou contatos dos clientes. A consulta é atualizada a cada 30 segundos enquanto o componente está ativo.
 2. O visitante escolhe uma data e abre o formulário de pré-reserva.
 3. O formulário valida os dados; o banco repete a validação, verifica sobreposição e registra a reserva.
-4. As diárias são calculadas das **08h às 08h**, no fuso `America/Sao_Paulo`, com período mínimo de 24 horas e início futuro.
+4. Cada diária ocupa **07h às 23h** no fuso `America/Sao_Paulo`. O início deve ser futuro e a data final é inclusiva. Reservas anteriores preservam a regra das 08h às 08h.
 5. A reserva começa como `pending_payment`. Na mesma transação, o banco registra as notificações na fila.
 6. A interface solicita o envio, exibe o modal de sucesso e oculta o formulário. Outra data pode iniciar uma nova solicitação.
 7. O worker envia mensagens ao gestor e ao cliente, com instruções, contrato, Pix e links individuais.
@@ -344,11 +346,15 @@ O financeiro contém cinco abas:
 
 | Aba | Uso |
 |---|---|
-| **Pré-Reservas/Reservas** | Consultar registros ativos do mês de início do evento; aprovar pagamentos ou reprovar reservas |
+| **Pré-Reservas/Reservas** | Cadastrar e alterar reservas manuais, consultar registros ativos, aprovar pagamentos ou reprovar reservas |
 | **Definir valor contratado** | Registrar uma diária negociada e seu motivo, antes de haver pagamento ou confirmação |
 | **Registrar despesas** | Lançar categoria, valor pago, data e descrição de uma compra ou serviço |
 | **Despesas** | Consultar despesas pela data do pagamento, com total mensal acima da tabela e exclusão com confirmação |
 | **Cancelados** | Consultar até 100 registros cancelados do mês de início da reserva, com motivo e devolução registrada |
+
+**Nova reserva manual** exige nome, telefone com DDD e datas. O e-mail é opcional e não há envio de mensagens. O cadastro ocupa o período como pendente, sem registrar pagamento. Para uma diária, informe a mesma data nos dois campos. O sistema usa a tarifa vigente e mantém a diária contratada ao recalcular o período.
+
+Em **Pré-reservas**, o lápis edita dados de contato e datas. Após pagamento, o período não pode mudar. A lixeira cancela pré-reservas sem movimentação financeira e libera o calendário, com histórico em **Cancelados**. Para devoluções, use **Reprovar** no Financeiro.
 
 **Aprovar** abre o cadastro de recebimento. Informe o valor deste pagamento, a data e o identificador do comprovante. Pagamento incompleto aparece como **Parcial**; ao completar o valor contratado, aparece **Total** e a reserva passa para `confirmed`. O valor não é deduzido automaticamente do banco.
 

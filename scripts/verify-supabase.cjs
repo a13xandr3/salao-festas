@@ -27,7 +27,8 @@ function check(name, valid, status, details = {}) {
   const calendar = await request('rpc/booking_availability', { p_month: month });
   check(
     'public availability',
-    calendar.status === 200 && calendar.body.days?.length === 31,
+    calendar.status === 200 && calendar.body.days?.length === 31 &&
+      calendar.body.opensAt === '07:00' && calendar.body.closesAt === '23:00',
     calendar.status,
   );
   for (const table of ['contacts', 'preReservations']) {

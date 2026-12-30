@@ -6,7 +6,7 @@ import { CashFlow } from './cash-flow';
 import { financeError } from '../../services/finance-utils';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const reservation: FinanceReservation = { reservationId: id, name: '<img src=x onerror=alert(1)>', startDate: '2026-10-25', endDate: '2026-10-27', status: 'pending_payment', stayDays: 2, dailyRate: 400, totalAmount: 800, received: 0, refunded: 0, amountDue: 800, refundableAmount: 0 };
+const reservation: FinanceReservation = { reservationId: id, name: '<img src=x onerror=alert(1)>', phone: '11999999999', email: 'client@example.com', startTime: '07:00', endTime: '23:00', notificationProvider: 'gmail', startDate: '2026-10-25', endDate: '2026-10-26', status: 'pending_payment', stayDays: 2, dailyRate: 400, totalAmount: 800, received: 0, refunded: 0, amountDue: 800, refundableAmount: 0 };
 /** Monta o retorno financeiro fictício usado pelos testes. */
 function dashboard(): FinanceDashboard {
   return {
@@ -341,5 +341,67 @@ describe('CashFlow', () => {
     component['payment'].setValue({amount:'300,00',occurredOn:component['today'],reference:' PIX-300 '});
     fixture.detectChanges();click('Registrar pagamento');await confirmations.mock.results.at(-1)!.value;await fixture.whenStable();fixture.detectChanges();
     expect(auth.finance).toHaveBeenCalledWith('approve',expect.objectContaining({p_id:id,p_amount:'300.00',p_occurred_on:component['today'],p_reference:'PIX-300',p_key:expect.any(String)}));expect(component['confirmation']()).toBeNull();expect(component['notice']()).toContain('valor informado');
+  });
+
+  it('creates a manual reservation without email and refreshes the event month', async () => {
+    const { element, auth, fixture, component } = await setup();
+    const dialog = element.querySelector<HTMLDialogElement>('app-reservation-editor dialog')!;
+    dialog.showModal = jest.fn(() => dialog.setAttribute('open',''));
+    dialog.close = jest.fn(() => dialog.removeAttribute('open'));
+    const newButton = Array.from(element.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Nova reserva manual')!;
+    newButton.click();
+    fixture.detectChanges();
+    const submit = () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', {cancelable:true}));
+    submit();
+    fixture.detectChanges();
+    expect(dialog.querySelector('[role=alert]')).not.toBeNull();
+    expect(auth.finance).toHaveBeenCalledTimes(1);
+    const enter = (field: string, value: string) => {
+      const input = dialog.querySelector<HTMLInputElement>('#editor-' + field)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('change'));
+    };
+    enter('name', 'Cliente');
+    enter('phone', '11999999999');
+    enter('start', '2038-11-02');
+    fixture.detectChanges();
+    expect(dialog.querySelector<HTMLInputElement>('#editor-end')!.value).toBe('2038-11-02');
+    submit(); submit();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(auth.finance).toHaveBeenNthCalledWith(2, 'save_reservation', {
+      p_input: {name:'Cliente', phone:'11999999999', email:'', startDate:'2038-11-02', endDate:'2038-11-02'}, p_id:null,
+    });
+    expect(auth.finance).toHaveBeenCalledTimes(3);
+    expect(auth.finance).toHaveBeenLastCalledWith('overview', {p_month:'2038-11',p_reservation_page:0});
+    expect(dialog.open).toBe(false);
+    expect(component['notice']()).toBe('Reserva salva.');
+  });
+
+  it('edits a manual reservation and keeps the form open on a conflict', async () => {
+    const data = dashboard();
+    data.reservations = [{...reservation, notificationProvider:'manual', email:''}];
+    const { element, auth, fixture } = await setup(data);
+    const dialog = element.querySelector<HTMLDialogElement>('app-reservation-editor dialog')!;
+    dialog.showModal = jest.fn(() => dialog.setAttribute('open',''));
+    dialog.close = jest.fn(() => dialog.removeAttribute('open'));
+    Array.from(element.querySelectorAll('tbody button')).find(b=>b.textContent?.trim()==='Alterar')!.click();
+    fixture.detectChanges();
+    const field = dialog.querySelector<HTMLInputElement>('#editor-name')!;
+    expect(field.value).toBe(reservation.name);
+    field.value = 'Nome corrigido';
+    field.dispatchEvent(new Event('input'));
+    auth.finance.mockRejectedValueOnce({code:'PT409', message:'Período ocupado.'});
+    const submit = () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', {cancelable:true}));
+    submit();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('[role=alert]')!.textContent).toContain('Período ocupado.');
+    expect(auth.finance).toHaveBeenLastCalledWith('save_reservation', {
+      p_id:id, p_input: {name:'Nome corrigido',phone:reservation.phone,email:'',startDate:reservation.startDate,endDate:reservation.endDate},
+    });
+    submit();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(dialog.open).toBe(false);
   });
 });

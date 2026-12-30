@@ -51,11 +51,11 @@ describe('Painel', () => {
     expect(element.querySelector('tbody')!.textContent).toContain('<img src=x onerror=alert(1)>'); expect(element.querySelectorAll('img')).toHaveLength(1);
     expect(element.querySelector('img')!.getAttribute('src')).toBe('images/familia-tx-96.png');
     expect(element.querySelector('tbody')!.textContent).toContain('22/10/2026 12:00');
-    auth.list.mockResolvedValueOnce([{ id: 'reservation', name: 'Cliente', email: 'client@example.com', phone: '11999999999', startDate: '2026-10-25', endDate: '2026-10-26', status: 'pending_payment', createdAt: '2026-10-22T15:00:00Z' }]);
+    auth.list.mockResolvedValueOnce([{ id: 'reservation', name: 'Cliente', email: 'client@example.com', phone: '11999999999', startDate: '2026-10-25', endDate: '2026-10-26', startTime: '07:00:00', endTime: '23:00:00', notificationProvider: 'gmail', status: 'pending_payment', createdAt: '2026-10-22T15:00:00Z' }]);
     links[1].click(); await fixture.whenStable(); fixture.detectChanges();
     expect(auth.list).toHaveBeenLastCalledWith('preReservations');
     expect(element.querySelector('#lista-pre-reservas')).not.toBeNull(); expect(element.querySelector('#lista-contatos')).toBeNull();
-    expect(element.querySelector('tbody')!.textContent).toContain('25/10/2026 a 26/10/2026');
+    expect(element.querySelector('tbody')!.textContent).toContain('25/10/2026 07:00 a 26/10/2026 23:00');
     expect(element.querySelector('tbody')!.textContent).toContain('Aguardando pagamento');
   });
   it('opens the financial view and prevents leaving it during a financial write', async () => {
@@ -116,5 +116,45 @@ describe('Painel', () => {
     expect(element.querySelector('table')).toBeNull();
     await component['load']('contacts'); fixture.detectChanges();
     expect(element.querySelector('[role=alert]')).toBeNull(); expect(element.querySelector('[role=status]')!.textContent).toContain('Nenhum registro');
+  });
+
+  it('opens the edit and delete icons and only cancels on confirmation', async () => {
+    const { fixture, component, auth, element } = setup();
+    const row = {id:'reserva', name:'Cliente', phone:'11999999999', email:'cliente@example.com',
+      status:'pending_payment', startDate:'2038-11-02', endDate:'2038-11-02', startTime:'07:00:00',
+      endTime:'23:00:00', notificationProvider:'gmail', createdAt:'2026-10-22T15:00:00Z'};
+    auth.list.mockResolvedValue([row, {...row, id:'cancelada', status:'cancelled'}]);
+    auth.finance.mockResolvedValue({id:row.id});
+    await component['load']('preReservations'); fixture.detectChanges();
+    const dialog = element.querySelector<HTMLDialogElement>('app-reservation-editor dialog')!;
+    dialog.showModal = jest.fn(() => dialog.setAttribute('open',''));
+    dialog.close = jest.fn(() => dialog.removeAttribute('open'));
+    expect(element.querySelectorAll('tbody button svg')).toHaveLength(2);
+    expect(element.querySelector('tbody tr:last-child button')).toBeNull();
+    element.querySelector<HTMLButtonElement>('button[title=Alterar]')!.click();
+    fixture.detectChanges();
+    const phone = dialog.querySelector<HTMLInputElement>('#editor-phone')!;
+    expect(phone.value).toBe(row.phone);
+    phone.value = '11912345678';
+    phone.dispatchEvent(new Event('input'));
+    const submit = () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', {cancelable:true}));
+    submit();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(auth.finance).toHaveBeenCalledWith('save_reservation', {p_id:row.id, p_input:{
+      name:row.name, email:row.email, phone:phone.value, startDate:row.startDate, endDate:row.endDate,
+    }});
+    const remove = () => {element.querySelector<HTMLButtonElement>('button[title=Excluir]')!.click(); fixture.detectChanges();};
+    remove();
+    dialog.querySelector<HTMLButtonElement>('button[type=button]')!.click();
+    fixture.detectChanges();
+    expect(auth.finance).toHaveBeenCalledTimes(1);
+    remove();
+    expect(dialog.textContent).toContain('Cancelados');
+    auth.list.mockResolvedValueOnce([{...row,status:'cancelled'}]);
+    submit();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(auth.finance).toHaveBeenLastCalledWith('delete_reservation',{p_id:row.id});
+    expect(auth.list).toHaveBeenCalledTimes(3);
+    expect(element.querySelector('tbody button')).toBeNull();
   });
 });

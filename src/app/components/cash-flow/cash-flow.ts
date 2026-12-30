@@ -1,5 +1,6 @@
 import '@angular/common/locales/global/pt';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, OnInit, output, signal, viewChild, WritableSignal } from '@angular/core';
+import { ReservationEditor } from '../reservation-editor/reservation-editor';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AdminData, AdminListRow } from '../../services/admin-data';
@@ -13,7 +14,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Coordena formulários e estado visual; autorização e regras financeiras pertencem às RPCs. */
 @Component({
   selector: 'app-cash-flow', changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe],
+  imports: [ReservationEditor, ReactiveFormsModule, CurrencyPipe, DatePipe],
   templateUrl: './cash-flow.html', styleUrl: './cash-flow.scss',
 })
 export class CashFlow implements OnInit {
@@ -85,6 +86,18 @@ export class CashFlow implements OnInit {
   /** Formata o valor em reais e atualiza o campo preservando a posição do cursor. */
   protected maskMoney(event: Event, control: FormControl<string>): void {
     control.setValue(maskMoney(event.target as HTMLInputElement));
+  }
+
+  protected editManual(editor: ReservationEditor, row: FinanceReservation): void {
+    editor.open({ ...row, id: row.reservationId, periodLocked: row.received > 0 || row.refunded > 0 });
+  }
+
+  protected async reservationSaved(event: { startDate: string; deleted: boolean }): Promise<void> {
+    this.confirmation.set(null);
+    this.period.controls.month.setValue(event.startDate.slice(0, 7));
+    this.reservationPage.set(0);
+    await this.refresh();
+    this.notice.set(event.deleted ? 'Pré-reserva excluída.' : 'Reserva salva.');
   }
 
   /** Informa se a tela está carregando, salvando ou bloqueada pelo componente pai. */

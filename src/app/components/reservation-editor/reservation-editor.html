@@ -1,0 +1,56 @@
+<dialog #dialog class="reservation-editor" aria-labelledby="reservation-editor-title"
+  (cancel)="$event.preventDefault(); close()">
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <h3 class="h5 mb-3" id="reservation-editor-title">
+      {{ deleting() ? 'Excluir pré-reserva' : current() ? 'Alterar reserva' : 'Nova reserva manual' }}
+    </h3>
+    @if (deleting()) {
+      <p>Excluir a pré-reserva de <strong>{{ current()?.name }}</strong>?
+        O período será liberado e o registro ficará em Cancelados.</p>
+    } @else {
+      @if (!current()) {
+        <p>O cadastro não envia e-mail nem registra pagamento.</p>
+      }
+      @if (!current()?.startTime?.startsWith('08:')) {
+        <p>Das 07h às 23h. Para uma diária, use a mesma data nos dois campos.</p>
+      }
+      <fieldset class="row g-3 mb-3" [disabled]="saving()">
+        <div class="col-12">
+          <label class="form-label" for="editor-name">Nome</label>
+          <input class="form-control" id="editor-name" formControlName="name" maxlength="120" required>
+        </div>
+        <div class="col-12 col-md-5">
+          <label class="form-label" for="editor-phone">Telefone com DDD</label>
+          <input type="tel" class="form-control" id="editor-phone" formControlName="phone" maxlength="30" required>
+        </div>
+        <div class="col-12 col-md-7">
+          <label class="form-label" for="editor-email">E-mail{{ !current() || current()?.notificationProvider === 'manual' ? ' (opcional)' : '' }}</label>
+          <input type="email" class="form-control" id="editor-email" formControlName="email" maxlength="254">
+        </div>
+        @if (current()?.startTime?.startsWith('08:')) {
+          <div class="col-12">Período original: 08h às 08h. Ao mudar as datas, a nova diária será das 07h às 23h.</div>
+        }
+        <div class="col-12 col-sm-6">
+          <label class="form-label" for="editor-start">Primeira diária</label>
+          <input type="date" class="form-control" id="editor-start" formControlName="startDate"
+            [min]="today" [readOnly]="current()?.status === 'confirmed' || current()?.periodLocked" (change)="syncEnd()" required>
+        </div>
+        <div class="col-12 col-sm-6">
+          <label class="form-label" for="editor-end">Última diária</label>
+          <input type="date" class="form-control" id="editor-end" formControlName="endDate"
+            [min]="form.controls.startDate.value || today" [readOnly]="current()?.status === 'confirmed' || current()?.periodLocked" required>
+        </div>
+        @if (current()?.status === 'confirmed' || current()?.periodLocked) {
+          <small>O período está bloqueado após o registro de pagamento.</small>
+        }
+      </fieldset>
+    }
+    @if (error()) { <p role="alert" class="alert alert-danger">{{ error() }}</p> }
+    <div class="d-flex gap-2 flex-wrap">
+      <button class="btn" [class.btn-danger]="deleting()" [class.btn-dark]="!deleting()" [disabled]="saving()">
+        {{ deleting() ? 'Confirmar exclusão' : 'Salvar reserva' }}
+      </button>
+      <button type="button" class="btn btn-outline-dark" (click)="close()" [disabled]="saving()">Voltar</button>
+    </div>
+  </form>
+</dialog>

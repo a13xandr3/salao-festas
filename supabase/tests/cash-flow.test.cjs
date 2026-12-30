@@ -31,7 +31,7 @@ test('cash flow preserves money, authorization and reservation history', async t
     assert.equal(data.reservations[0].totalAmount,null);assert.equal(data.transactionCount,0);
   });
   await t.test('new reservations capture their days and the current R$350 daily rate',async()=>{
-    await db.exec('reset role');reservation=await call('booking_create_reservation',[{...person,email:'new@example.com',startDate:'2038-11-03',endDate:'2038-11-05'}]);
+    await db.exec('reset role');reservation=await call('booking_create_reservation',[{...person,email:'new@example.com',startDate:'2038-11-04',endDate:'2038-11-05'}]);
     assert.equal(reservation.stayDays,2);assert.equal(reservation.dailyRate,350);assert.equal(reservation.totalAmount,700);
     await db.exec('update booking_private.finance_control set daily_rate=450');
     const row=(await db.query('select "totalAmount"::text amount from public."preReservations" where id=$1',[reservation.id])).rows[0];assert.equal(row.amount,'700.00');
@@ -106,7 +106,7 @@ test('cash flow preserves money, authorization and reservation history', async t
     const a=await call('booking_finance_dashboard',[month]);const b=await call('booking_finance_dashboard',[month,1]);
     assert.equal(a.transactions.length,50);assert.ok(b.transactions.length>0);assert.deepEqual(a.summary,b.summary);
     assert.equal(new Set([...a.transactions,...b.transactions].map(r=>r.id)).size,a.transactionCount);
-    await db.exec('reset role');await db.exec(migration);await claims();
+    await db.exec('reset role');await db.exec(readFileSync('supabase/migrations/202612300001_reservation_management.sql','utf8'));await claims();
     const after=await call('booking_finance_dashboard',[month]);assert.equal(after.transactionCount,a.transactionCount);assert.deepEqual(after.summary,a.summary);
   });
 });
